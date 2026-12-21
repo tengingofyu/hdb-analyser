@@ -11,6 +11,7 @@
 //   * 650118 field-report short-circuit path
 
 import puppeteer from 'puppeteer-core';
+import { usePagesOriginForLocal } from './local-origin.mjs';
 
 const URL = process.env.URL || 'http://localhost:8765/index.html';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -25,6 +26,7 @@ const browser = await puppeteer.launch({
   executablePath: CHROME, headless: 'new',
   args: ['--no-sandbox', '--disable-web-security', '--user-data-dir=/tmp/hdb-test/pupp-profile-prop'],
 });
+usePagesOriginForLocal(browser, URL);
 
 async function driveQuick(page, { postal, flatType, floor = 10 }) {
   await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });

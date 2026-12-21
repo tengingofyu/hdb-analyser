@@ -10,6 +10,7 @@
 // invariants against these fixtures on every future push.
 
 import puppeteer from 'puppeteer-core';
+import { usePagesOriginForLocal } from './local-origin.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -22,6 +23,7 @@ const browser = await puppeteer.launch({
   executablePath: CHROME, headless: 'new',
   args: ['--no-sandbox', '--disable-web-security', '--user-data-dir=/tmp/hdb-test/pupp-profile-golden'],
 });
+usePagesOriginForLocal(browser, URL);
 
 const cells = [];  // collect summaries for the baseline emit
 function record(id, meta, extra = {}) {

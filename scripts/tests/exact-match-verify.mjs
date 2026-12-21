@@ -13,6 +13,7 @@
 //   5. Prefix-pair guard: AMK Ave 1 never returns Ave 10 rows.
 
 import puppeteer from 'puppeteer-core';
+import { usePagesOriginForLocal } from './local-origin.mjs';
 
 const URL = process.env.URL || 'http://localhost:8765/index.html';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -27,6 +28,7 @@ const browser = await puppeteer.launch({
   executablePath: CHROME, headless: 'new',
   args: ['--no-sandbox', '--disable-web-security', '--user-data-dir=/tmp/hdb-test/pupp-profile-exact'],
 });
+usePagesOriginForLocal(browser, URL);
 
 async function driveQuick(page, { postal, flatType = '4 ROOM', floor = 10 }) {
   await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });

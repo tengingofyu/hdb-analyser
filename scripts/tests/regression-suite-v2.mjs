@@ -4,6 +4,7 @@
 // /tmp/hdb-test/, evaporated between sessions).
 
 import puppeteer from 'puppeteer-core';
+import { usePagesOriginForLocal } from './local-origin.mjs';
 
 const URL = process.env.URL || 'http://localhost:8765/index.html';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -18,6 +19,7 @@ const browser = await puppeteer.launch({
   executablePath: CHROME, headless: 'new',
   args: ['--no-sandbox', '--disable-web-security', '--user-data-dir=/tmp/hdb-test/pupp-profile-regression'],
 });
+usePagesOriginForLocal(browser, URL);
 
 async function newPageWithBeaconHook() {
   const page = await browser.newPage();

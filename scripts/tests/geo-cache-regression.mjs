@@ -15,6 +15,7 @@
 //       TTL (the wanted behaviour we didn't want to break).
 
 import puppeteer from 'puppeteer-core';
+import { usePagesOriginForLocal } from './local-origin.mjs';
 
 const URL = process.env.URL || 'http://localhost:8765/index.html';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -27,8 +28,9 @@ function record(id, pass, evidence) {
 
 const browser = await puppeteer.launch({
   executablePath: CHROME, headless: 'new',
-  args: ['--no-sandbox', '--user-data-dir=/tmp/hdb-test/pupp-profile-geocache'],
+  args: ['--no-sandbox', '--disable-web-security', '--user-data-dir=/tmp/hdb-test/pupp-profile-geocache'],
 });
+usePagesOriginForLocal(browser, URL);
 
 // ── (a) & (b): transient failure never touches localStorage ────────────
 console.log('\n=== (a)+(b) transient failure → sessionStorage only ===');
@@ -37,7 +39,7 @@ console.log('\n=== (a)+(b) transient failure → sessionStorage only ===');
   await page.setRequestInterception(true);
   page.on('request', req => {
     const u = req.url();
-    if (u.includes('onemap.gov.sg/api/common/elastic/search')) {
+    if (u.includes('workers.dev/search?')) {
       req.respond({ status: 500, contentType: 'application/json', body: '{"error":"synthetic failure"}' });
     } else req.continue();
   });
@@ -71,7 +73,7 @@ console.log('\n=== (c) subsequent lookup after failure does fresh fetch ===');
   await page.setRequestInterception(true);
   page.on('request', req => {
     const u = req.url();
-    if (u.includes('onemap.gov.sg/api/common/elastic/search')) {
+    if (u.includes('workers.dev/search?')) {
       onemapCalls++;
       req.respond({ status: 500, contentType: 'application/json', body: '{}' });
     } else req.continue();
@@ -100,7 +102,7 @@ console.log('\n=== (d) legacy GEO_FAIL localStorage entries self-evict ===');
   // Block outbound OneMap — this test asserts EVICTION only, not fetch.
   await page.setRequestInterception(true);
   page.on('request', req => {
-    if (req.url().includes('onemap.gov.sg/api/common/elastic/search')) req.abort('failed');
+    if (req.url().includes('workers.dev/search?')) req.abort('failed');
     else req.continue();
   });
   await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });
