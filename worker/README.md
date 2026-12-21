@@ -1,92 +1,66 @@
-# hdb-schools-parity Worker
+# hdb-analyser Worker (`hdb-schools-parity`)
 
-A Cloudflare Worker (free tier) that proxies OneMap's private School Query API so our GitHub Pages page can call it cross-origin. OneMap's endpoint:
+A Cloudflare Worker (free tier) with one route: an authenticated proxy for OneMap's
+`elastic/search` geocoder. The app turns a postal code into a block, street and
+coordinates through it.
 
-- Requires a `Referer: https://www.onemap.gov.sg/school` header (only whitelisted referers get through — no header → 403).
-- Returns no `Access-Control-Allow-Origin` on responses, so a browser at any non-onemap origin can send the request but not read the response.
+OneMap's search has required an auth token since December 2026. The page is public,
+so it can't hold one. The Worker logs in with two Worker secrets, keeps the token in
+memory, and returns OneMap's JSON unchanged.
 
-The Worker calls OneMap server-side with the required Referer, caches per-postal for 24h, and returns the JSON to the browser with a proper CORS header for our origin only.
+The Worker name is historical. It used to proxy OneMap's private School Query API.
+OneMap restricted that API to website sessions (2026-11), the app switched to linking
+to OneMap SchoolQuery, and the schools route was removed.
 
 ## Endpoint
 
 ```
-GET https://hdb-schools-parity.<account>.workers.dev/?postalcode=<6 digits>&hbn=<block>
+GET https://hdb-schools-parity.hdb-analyser.workers.dev/search?searchVal=<value>
 ```
 
-Success (200):
-```json
-{
-  "Timestamp": "10 Jul 2026 12:58 AM (GMT+8)",
-  "Disclaimer": " ",
-  "SearchResults": [
-    {
-      "SCHOOLNAME": "CHIJ OUR LADY OF GOOD COUNSEL",
-      "DIST_CODE": "1",
-      "SCH_POSTAL_CODE": "558979",
-      "LATITUDE": "1.35773...",
-      "LONGITUDE": "103.86394...",
-      "GEOMETRY": "…encoded polyline of school boundary…",
-      "…": "…"
-    }
-  ]
-}
-```
+- `searchVal`: a 6-digit postal code, or an address of up to 60 characters from
+  `A-Z a-z 0-9 space # - / . ,`. An all-digit value must be exactly 6 digits.
+- The Worker adds `returnGeom=Y&getAddrDetails=Y&pageNum=1` and sends the token in
+  an `Authorization` header.
+- `200`: OneMap's body byte-for-byte: `{ found, totalNumPages, pageNum, results: [{ BLK_NO, ROAD_NAME, POSTAL, LATITUDE, LONGITUDE, ... }] }`.
 
-`DIST_CODE` is OneMap's HSD band code: `"1"` = within 1 km, `"2"` = within 1–2 km. That's the exact same categorisation shown on onemap.gov.sg/school.
-
-### hbn is required and semantic
-
-HSD is per-building. `hbn` MUST be the block number that actually lives at that postal — the client should pass the block returned by OneMap's own geocoder for the postal, not a guess.
-
-Empirically against OneMap:
-
-- `postalcode=560472&hbn=472` (correct) → 9 schools with proper DIST_CODEs.
-- `postalcode=560472&hbn=471` (a real neighbouring block, wrong for this postal) → OneMap returns `[{"Results":"No result found. "}]`. **Silent zero-schools answer with no error.**
-- `postalcode=560472&hbn=999` (bogus) → same silent sentinel.
-- `postalcode=560472` (hbn missing) → OneMap 400 "Your House Block No.(hbn) is missing". The Worker's validator rejects this before ever calling upstream (`bad_hbn` 400).
-
-The Worker normalises the "No result found" sentinel to an actual empty `SearchResults` array so downstream code doesn't iterate a phantom row. But there is no way for the Worker to detect *"the client passed the wrong hbn for this postal"* — that would require its own postal→block index and re-derives complexity we're trying to remove. The correctness responsibility for `hbn` sits with the caller.
-
-### Rate limit
-
-30 requests/min per IP (from `cf-connecting-ip`, so per real client not per Worker frontend). Backed by the Cache API — not atomic, so bursty legitimate load may see approximate accounting, but any sustained scrape crosses the threshold within a couple of seconds and gets stuck at 429 until the 60s window rolls over. Rejected responses set `Retry-After: 60`.
-
-The CORS lock (`Access-Control-Allow-Origin: https://tengingofyu.github.io`) stops a browser at any other origin from *reading* our response — but a scripted caller with a spoofed `Origin` header would still get through CORS. The rate limit is the origin-independent abuse control.
-
-Errors are structured JSON with a stable `error` code:
-
-| HTTP | code | when |
+| HTTP | `error` | when |
 |---|---|---|
-| 400 | `bad_postal` | postalcode is missing or not exactly 6 digits |
-| 400 | `bad_hbn` | hbn is missing or not 1–4 digits with optional single upper-case suffix |
-| 405 | `method_not_allowed` | non-GET, non-OPTIONS request |
-| 429 | `rate_limited` | more than 30 requests/min from the same IP; `Retry-After: 60` header set |
-| 502 | `upstream_timeout` | OneMap fetch didn't complete within 10s |
-| 502 | `upstream_error` | fetch threw (DNS, network, TLS) |
-| 502 | `upstream_status` | OneMap returned non-2xx |
-| 502 | `upstream_not_json` | OneMap returned non-JSON (defends against HTML passthrough) |
-| 502 | `upstream_bad_json` | OneMap JSON couldn't be parsed |
-| 502 | `upstream_shape` | OneMap JSON is parsed but has no `SearchResults` array |
+| 400 | `bad_search` | `searchVal` fails validation |
+| 403 | `forbidden_origin` | `Origin`/`Referer` is not the Pages origin. No CORS headers are sent. |
+| 404 | `not_found` | any path other than `/search` |
+| 405 | `method_not_allowed` | not GET or OPTIONS |
+| 429 | `rate_limited` | more than 30 requests/min from one IP (`Retry-After: 60`) |
+| 502 | `auth_failed` | getToken failed (`upstream_status` included) |
+| 502 | `upstream_status` / `upstream_timeout` / `upstream_error` / `upstream_bad_json` / `upstream_shape` | OneMap search failed |
+| 503 | `daily_upstream_cap` / `not_configured` | 5,000 upstream calls a UTC day reached / secrets missing |
 
-## Cache: Cache API, not KV
+## Token
 
-- 24h TTL per postal set via `Cache-Control: max-age=86400` on the cached response.
-- Cache API is per-datacenter, but Singapore HDB traffic originates from the SIN datacenter so cross-datacenter distribution isn't a real hit-rate concern.
-- Zero setup overhead vs. KV's namespace bindings and account bindings.
-- KV's free-tier write cap (1000/day) would be a bottleneck long term for a Singapore-wide index; Cache API has no equivalent cap on our shape.
+- Secrets: `ONEMAP_EMAIL`, `ONEMAP_PASSWORD`. Set them with `npx wrangler secret put <NAME>`
+  and type the value at the hidden prompt. Never put them in the repo, logs or chat.
+- The token is cached in module scope and fetched again when under 10 minutes remain.
+  A 401 from search forces a fresh login and one retry.
+- The token and credentials never appear in a response body or log.
 
-`x-cache: HIT | MISS` response header exposes cache state for verification.
+## Caching and limits
+
+- Successful searches with at least one result are cached for 24 h in the Cache API,
+  keyed by the upper-cased `searchVal` (`x-cache: HIT | MISS`). Errors and empty
+  results are never cached.
+- 30 requests/min per IP (`cf-connecting-ip`); 5,000 upstream calls per UTC day.
+
+## CORS
+
+`Access-Control-Allow-Origin: https://tengingofyu.github.io` only. Local harness runs
+send that origin through `scripts/tests/local-origin.mjs`.
 
 ## Deploy
-
-Requires a Cloudflare API token with the `Workers Scripts:Edit` permission on the target account.
 
 ```
 cd worker
 npm install
-CLOUDFLARE_API_TOKEN=<token> npx wrangler deploy
+npx wrangler deploy
 ```
 
-The default deploy target is `<name>.<account>.workers.dev` — the URL surfaces in the deploy output.
-
-Free tier: 100,000 requests/day; each request runs well under the 10ms CPU budget. See headroom math after deploy.
+(After `npx wrangler login`, or with `CLOUDFLARE_API_TOKEN` set.)

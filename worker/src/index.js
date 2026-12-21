@@ -1,34 +1,17 @@
-// hdb-schools-parity Cloudflare Worker
+// hdb-analyser Cloudflare Worker (deployed as hdb-schools-parity)
 //
-// Proxies OneMap's private School Query endpoint to give our GitHub Pages
-// origin the same HSD-based, P1-scoped school list the OneMap schoolfinder
-// itself returns. OneMap's endpoint gates access on a Referer whitelist and
-// returns no ACAO header for cross-origin browser calls; this Worker calls
-// it server-side with the required Referer, caches per-postal for 24h, and
-// forwards the JSON to us with a proper CORS header.
+// One route: GET /search — authenticated proxy for OneMap's elastic/search
+// geocoder (see the /search section below for the full contract).
 //
-// Endpoint contract:
-//   GET /?postalcode=560472&hbn=472
-// Returns:
-//   200 { "Timestamp": "...", "Disclaimer": " ", "SearchResults": [ {SCHOOLNAME, DIST_CODE, ...}, ... ] }
-//   400 { "error": "bad_postal" | "bad_hbn", "message": "..." }
-//   403 { "error": "forbidden_origin", "message": "..." }
-//   405 { "error": "method_not_allowed", "message": "..." }
-//   429 { "error": "rate_limited", "message": "..." }
-//   502 { "error": "upstream_timeout" | "upstream_error" | "upstream_status" | "upstream_not_json" | "upstream_bad_json" | "upstream_shape", "message": "..." }
-//   503 { "error": "daily_upstream_cap", "message": "..." }
+// History: this Worker originally proxied OneMap's private School Query API
+// (GET /?postalcode=&hbn=, plus /_stats). OneMap closed that API to website
+// sessions only (2026-11), and the app switched to linking to OneMap
+// SchoolQuery instead, so the schools route and its stats were removed.
 //
-// Stats endpoint:
-//   GET /_stats                    → { days: [{date, requests, upstream_misses}, ...] } for the last 8 UTC days.
-//
-// Error codes are stable identifiers safe for the client to branch on. See RINGFENCE.md
-// for the full ringfence layer stack and when to reach for the held-in-reserve options.
+// Anything other than GET /search (and its CORS preflight) returns 404.
 
 const ALLOWED_ORIGIN = 'https://tengingofyu.github.io';
-const UPSTREAM_URL   = 'https://www.onemap.gov.sg/omapi/om/api/private/schooldataAPI/querySchools';
-const UPSTREAM_REFERER = 'https://www.onemap.gov.sg/school';
 const UPSTREAM_TIMEOUT_MS = 10_000;
-const CACHE_TTL_SECONDS   = 24 * 60 * 60;
 
 // Per-IP rate limit. CORS lock stops browser abuse from other origins, but any
 // scripted caller can spoof Origin, so we still need an origin-independent
@@ -37,20 +20,9 @@ const CACHE_TTL_SECONDS   = 24 * 60 * 60;
 const RATE_LIMIT_PER_MINUTE = 30;
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 
-// Global daily circuit breaker. Independent of per-IP rate limiting — this caps
-// total upstream calls in a day so a distributed scrape (many IPs) can't rack up
-// unbounded OneMap traffic. Only cache MISSes count; a HIT-heavy day doesn't burn
-// the budget. Reset happens naturally at UTC midnight (the counter key changes).
-// 5000/day is comfortably above legitimate demand — a full Singapore-wide unique-
-// postal sweep is ~9000 blocks but we'd cache 24h so a real user driving up the
-// counter would need 5000+ *distinct* postal+hbn pairs in a single UTC day.
-const DAILY_UPSTREAM_CAP = 5_000;
+// Daily counters (search_requests, search_upstream) are kept in the Cache API
+// for this many days; /search uses them for its daily upstream cap.
 const STATS_RETENTION_DAYS = 8;
-
-// OneMap's "no schools for this address" sentinel — a one-element array with
-// a Results text instead of a school row. Normalise to an actual empty array
-// so downstream iteration doesn't hit a phantom row.
-const NO_RESULT_SENTINEL_TEXT = /^No result found/i;
 
 function corsHeaders() {
   return {
@@ -95,15 +67,6 @@ function originAllowed(request) {
   // Preflight: browsers send Origin on OPTIONS too. If it matches, allow.
   // If not, block preflight so cross-origin fetch never even attempts the GET.
   return false;
-}
-
-// Postal codes in Singapore are exactly 6 digits. HDB block numbers are
-// 1-4 digits + optional single uppercase letter suffix (e.g. 472, 104A, 2C).
-// Reject anything else at the boundary so malformed inputs never reach OneMap.
-function validate(postal, hbn) {
-  if (!postal || !/^\d{6}$/.test(postal)) return { ok: false, code: 'bad_postal', msg: 'postalcode must be 6 digits' };
-  if (!hbn    || !/^\d{1,4}[A-Z]?$/.test(hbn))   return { ok: false, code: 'bad_hbn',    msg: 'hbn must be 1-4 digits with an optional single uppercase letter suffix' };
-  return { ok: true };
 }
 
 // Coarse per-IP rate limit backed by the Cache API. Not atomically-correct —
@@ -156,42 +119,6 @@ async function bumpCounter(kind, date, ctx, delta = 1) {
   });
   ctx.waitUntil(caches.default.put(counterKey(kind, date), resp));
   return next;
-}
-
-async function fetchUpstream(postal, hbn, signal) {
-  const url = `${UPSTREAM_URL}?hbn=${encodeURIComponent(hbn)}&postalcode=${encodeURIComponent(postal)}`;
-  return fetch(url, {
-    method: 'GET',
-    headers: {
-      // OneMap's private API gates on this exact Referer. Absent → 403.
-      'Referer': UPSTREAM_REFERER,
-      'User-Agent': 'hdb-analyser-schools-worker/1',
-      'Accept': 'application/json',
-    },
-    signal,
-  });
-}
-
-// Stats endpoint: last STATS_RETENTION_DAYS of counters. Returns dates in
-// descending order (today first). Same Origin gate as the main endpoint.
-async function statsResponse() {
-  const days = [];
-  const today = new Date();
-  for (let i = 0; i < STATS_RETENTION_DAYS; i++) {
-    const d = new Date(today.getTime() - i * 86400 * 1000);
-    const date = utcDateKey(d);
-    const [requests, upstream_misses] = await Promise.all([
-      readCounter('requests', date),
-      readCounter('upstream', date),
-    ]);
-    days.push({ date, requests, upstream_misses });
-  }
-  return jsonResponse(200, {
-    generated_at: new Date().toISOString(),
-    daily_upstream_cap: DAILY_UPSTREAM_CAP,
-    rate_limit_per_minute: RATE_LIMIT_PER_MINUTE,
-    days,
-  });
 }
 
 // ── /search: authenticated OneMap geocoder proxy ───────────────────────────
@@ -360,162 +287,26 @@ async function handleSearch(request, env, ctx, url) {
 
 export default {
   async fetch(request, env, ctx) {
-    if (request.method === 'GET' && new URL(request.url).pathname === '/search') {
-      return handleSearch(request, env, ctx, new URL(request.url));
-    }
-    // Preflight (browser sends this before actual GET; respond fast and cacheable).
-    // Also enforce Origin allowlist here so cross-origin fetches never even reach GET.
-    if (request.method === 'OPTIONS') {
-      if (!originAllowed(request)) {
-        // No CORS headers on 403 — the browser will then block the actual fetch too.
-        return new Response(JSON.stringify({ error: 'forbidden_origin', message: 'Origin not on allowlist' }), {
-          status: 403,
-          headers: { 'content-type': 'application/json; charset=utf-8' },
+    const url = new URL(request.url);
+    if (url.pathname === '/search') {
+      if (request.method === 'GET') return handleSearch(request, env, ctx, url);
+      // Preflight: answer for our origin only. (The app's GET is a simple
+      // request and needs none, but a browser may still send one.)
+      if (request.method === 'OPTIONS') {
+        if (!originAllowed(request)) {
+          return new Response(JSON.stringify({ error: 'forbidden_origin' }), {
+            status: 403, headers: { 'content-type': 'application/json; charset=utf-8' },
+          });
+        }
+        return new Response(null, {
+          status: 204,
+          headers: { ...corsHeaders(), 'access-control-allow-headers': request.headers.get('access-control-request-headers') || '' },
         });
       }
-      return new Response(null, {
-        status: 204,
-        headers: { ...corsHeaders(), 'access-control-allow-headers': request.headers.get('access-control-request-headers') || '' },
-      });
-    }
-    if (request.method !== 'GET') {
       return errorResponse('method_not_allowed', 'Only GET and OPTIONS are supported', 405);
     }
-
-    // Origin/Referer gate. Applies to /_stats and the main endpoint alike — both
-    // are for our Pages origin only.
-    if (!originAllowed(request)) {
-      return errorResponse('forbidden_origin', 'This endpoint accepts requests only from the hdb-analyser Pages origin', 403);
-    }
-
-    const today = utcDateKey();
-    // Count every accepted request (post-Origin gate). Rate-limited and validation
-    // rejects still count toward daily volume so operational visibility is honest.
-    ctx.waitUntil(bumpCounter('requests', today, ctx));
-
-    const url = new URL(request.url);
-
-    // Ops endpoint — daily counters. No caching, no upstream, no rate-limit charge.
-    if (url.pathname === '/_stats') {
-      return await statsResponse();
-    }
-
-    const postal = url.searchParams.get('postalcode');
-    const hbn    = url.searchParams.get('hbn');
-
-    const v = validate(postal, hbn);
-    if (!v.ok) return errorResponse(v.code, v.msg, 400);
-
-    // Abuse guard runs BEFORE the cache lookup — a scraper can't get free cache
-    // hits either (both would count against OneMap's identity when they miss).
-    const ip = request.headers.get('cf-connecting-ip') || '';
-    const rl = await checkRateLimit(ip, ctx);
-    if (!rl.ok) {
-      const resp = errorResponse('rate_limited', `Rate limit exceeded (${RATE_LIMIT_PER_MINUTE}/min per IP)`, 429);
-      resp.headers.set('retry-after', String(RATE_LIMIT_WINDOW_SECONDS));
-      return resp;
-    }
-
-    // Cache key: synthetic same-origin URL so the Cache API keys deterministically.
-    // The real client URL isn't a good key because different query-param orderings
-    // hash separately even when semantically identical.
-    const cacheKey = new Request(`https://cache.internal/schools?p=${postal}&hbn=${hbn}`, { method: 'GET' });
-    const cache = caches.default;
-
-    const cached = await cache.match(cacheKey);
-    if (cached) {
-      // Rebuild the response so we can force x-cache: HIT and re-apply CORS
-      // headers (the cached body is the upstream payload verbatim).
-      const headers = new Headers(cached.headers);
-      headers.set('x-cache', 'HIT');
-      for (const [k, v] of Object.entries(corsHeaders())) headers.set(k, v);
-      return new Response(cached.body, { status: cached.status, headers });
-    }
-
-    // Cache miss — before calling upstream, check the daily circuit breaker.
-    // If today's upstream calls have already hit the cap, return the error shape
-    // and let the client fall back. Breaker resets automatically at UTC midnight
-    // because the counter key changes.
-    const upstreamCount = await readCounter('upstream', today);
-    if (upstreamCount >= DAILY_UPSTREAM_CAP) {
-      const resp = errorResponse(
-        'daily_upstream_cap',
-        `Daily upstream cap reached (${DAILY_UPSTREAM_CAP}). Try again after 00:00 UTC.`,
-        503
-      );
-      // Retry-After to next UTC midnight, capped so the header stays sensible.
-      const now = new Date();
-      const midnight = new Date(now); midnight.setUTCHours(24, 0, 0, 0);
-      const retrySeconds = Math.max(60, Math.round((midnight - now) / 1000));
-      resp.headers.set('retry-after', String(retrySeconds));
-      return resp;
-    }
-
-    // Cache miss AND under the cap — call OneMap with a hard per-request timeout so
-    // a stalled upstream connection can never hang the Worker (Node/CF fetch has no
-    // default deadline).
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-    let upstream;
-    try {
-      upstream = await fetchUpstream(postal, hbn, controller.signal);
-    } catch (e) {
-      clearTimeout(timer);
-      // Count the failed upstream attempt — that traffic went out even if it errored.
-      ctx.waitUntil(bumpCounter('upstream', today, ctx));
-      const code = e.name === 'AbortError' ? 'upstream_timeout' : 'upstream_error';
-      return errorResponse(code, e.message || 'upstream fetch failed', 502);
-    }
-    clearTimeout(timer);
-    // Record the upstream call regardless of upstream's own status — we made the
-    // outbound request, that's what the cap is protecting.
-    ctx.waitUntil(bumpCounter('upstream', today, ctx));
-
-    if (!upstream.ok) {
-      // Includes 403 Referer-denied, 429 rate-limit, 5xx outage
-      return errorResponse('upstream_status', `OneMap returned HTTP ${upstream.status}`, 502);
-    }
-    // Guard against HTML passthrough on some weird upstream state — never let
-    // a bad content-type reach the client wrapped as if it were school data.
-    const ct = upstream.headers.get('content-type') || '';
-    if (!ct.includes('application/json')) {
-      return errorResponse('upstream_not_json', `Unexpected content-type: ${ct.slice(0, 100)}`, 502);
-    }
-
-    let payload;
-    try {
-      payload = await upstream.json();
-    } catch (e) {
-      return errorResponse('upstream_bad_json', 'Failed to parse upstream JSON', 502);
-    }
-
-    // OneMap's response envelope is { Timestamp, Disclaimer, SearchResults[] }.
-    // Shape check catches format drift without hard-failing on empty results
-    // (empty SearchResults is a valid, expected response for a rural postal).
-    if (!payload || !Array.isArray(payload.SearchResults)) {
-      return errorResponse('upstream_shape', 'Upstream response missing SearchResults array', 502);
-    }
-
-    // Normalise OneMap's "no result" sentinel [{Results:"No result found. "}]
-    // into an actual empty array. Downstream code should iterate SearchResults
-    // as school rows; a phantom row with a Results text is a silent trap when
-    // (for example) the client passes a syntactically-valid but wrong hbn for
-    // the postal — OneMap returns 200 with the sentinel, not an error.
-    if (payload.SearchResults.length === 1 &&
-        typeof payload.SearchResults[0]?.Results === 'string' &&
-        NO_RESULT_SENTINEL_TEXT.test(payload.SearchResults[0].Results)) {
-      payload.SearchResults = [];
-    }
-
-    const response = jsonResponse(200, payload, {
-      'cache-control': `public, max-age=${CACHE_TTL_SECONDS}`,
-      'x-cache': 'MISS',
+    return new Response(JSON.stringify({ error: 'not_found' }), {
+      status: 404, headers: { 'content-type': 'application/json; charset=utf-8' },
     });
-
-    // Store the response for cache hits. waitUntil runs after we've replied,
-    // so the client doesn't wait on the cache write.
-    ctx.waitUntil(cache.put(cacheKey, response.clone()));
-
-    return response;
   },
 };
