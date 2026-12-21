@@ -357,11 +357,15 @@ console.log('\n═══ F. VALUE TAB WORDING (after Fix 3) ═══');
     return { summary, pos, neg, cau, total: badges.length };
   });
   const noContradiction = !(/favourable/i.test(state.summary) && state.pos === 0);
-  const summaryHonest = state.pos > 0
-    ? /positive.*favourable/i.test(state.summary)
-    : (state.neg + state.cau > 0
-        ? /mixed|see details/i.test(state.summary)
-        : /neutral/i.test(state.summary));
+  // Same precedence as the page's summary (index.html updateValueSummary and the
+  // initial Value-tab render): 2+ negatives first, then 2+ cautions, then any
+  // positive, then mixed, else neutral. The count in the message must match.
+  const summaryHonest =
+    state.neg >= 2 ? new RegExp(`^${state.neg} signals requiring attention`, 'i').test(state.summary)
+    : state.cau >= 2 ? new RegExp(`^${state.cau} factors worth checking`, 'i').test(state.summary)
+    : state.pos > 0 ? /positive.*favourable/i.test(state.summary)
+    : state.neg + state.cau > 0 ? /mixed|see details/i.test(state.summary)
+    : /neutral/i.test(state.summary);
   record('F', 'valueSummary honest wording (Fix 3)', noContradiction && summaryHonest,
     `summary="${state.summary}" pos=${state.pos} neg=${state.neg} watch=${state.cau} total=${state.total}`);
   await page.close();
