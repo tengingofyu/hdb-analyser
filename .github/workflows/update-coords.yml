@@ -116,7 +116,14 @@ jobs:
           }
           // Fail fast, before any geocoding, if auth is broken: otherwise every postal
           // burns 4 retries and the run only falls back to previous coords at the end.
-          await onemapToken();
+          try {
+            await onemapToken();
+          } catch (e) {
+            // Surface as an annotation (readable from the run summary) — message
+            // carries only the HTTP status or "not set", never a credential.
+            console.log('::error::OneMap auth failed: ' + e.message);
+            process.exit(1);
+          }
           console.log('OneMap auth OK');
 
           // Retry a single OneMap postal lookup with 1s/2s/4s backoff on any failure
