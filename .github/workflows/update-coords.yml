@@ -38,6 +38,8 @@ jobs:
       - name: Generate coordinates
         env:
           DATAGOV_API_KEY: ${{ secrets.DATAGOV_API_KEY }}
+          ONEMAP_EMAIL: ${{ secrets.ONEMAP_EMAIL }}
+          ONEMAP_PASSWORD: ${{ secrets.ONEMAP_PASSWORD }}
         run: |
           node --input-type=module << 'EOF'
           import fetch from 'node-fetch';
@@ -84,6 +86,39 @@ jobs:
             }
           }
 
+          // OneMap elastic/search needs an auth token since Dec 2026 (unauth'd → 401).
+          // Log in once with the ONEMAP_EMAIL/ONEMAP_PASSWORD repo secrets; the token
+          // lasts ~3 days, far longer than this job. A 401 mid-run forces one re-login
+          // (shared promise so the 4 workers don't stampede getToken). The token is
+          // masked in the Actions log and never printed.
+          let onemapTokenPromise = null;
+          async function fetchOnemapToken() {
+            if (!process.env.ONEMAP_EMAIL || !process.env.ONEMAP_PASSWORD) {
+              throw new Error('ONEMAP_EMAIL / ONEMAP_PASSWORD secrets are not set');
+            }
+            const r = await fetchWithTimeout('https://www.onemap.gov.sg/api/auth/post/getToken', {
+              method: 'POST',
+              headers: {'content-type': 'application/json'},
+              body: JSON.stringify({email: process.env.ONEMAP_EMAIL, password: process.env.ONEMAP_PASSWORD}),
+            }, 15000);
+            if (!r.ok) throw new Error('OneMap getToken HTTP ' + r.status);
+            const j = await r.json();
+            if (typeof j.access_token !== 'string') throw new Error('OneMap getToken returned no access_token');
+            console.log('::add-mask::' + j.access_token);
+            return j.access_token;
+          }
+          function onemapToken(force = false) {
+            if (force || !onemapTokenPromise) {
+              onemapTokenPromise = fetchOnemapToken();
+              onemapTokenPromise.catch(() => { onemapTokenPromise = null; });
+            }
+            return onemapTokenPromise;
+          }
+          // Fail fast, before any geocoding, if auth is broken: otherwise every postal
+          // burns 4 retries and the run only falls back to previous coords at the end.
+          await onemapToken();
+          console.log('OneMap auth OK');
+
           // Retry a single OneMap postal lookup with 1s/2s/4s backoff on any failure
           // (non-200, empty results, JSON error, network, timeout). Throws on final failure.
           async function geocodePostalOnce(p) {
@@ -91,7 +126,9 @@ jobs:
             let lastErr = null;
             for (let attempt = 0; attempt < 4; attempt++) {
               try {
-                const r = await fetchWithTimeout(`https://www.onemap.gov.sg/api/common/elastic/search?searchVal=${p}&returnGeom=Y&getAddrDetails=Y&pageNum=1`);
+                const url = `https://www.onemap.gov.sg/api/common/elastic/search?searchVal=${p}&returnGeom=Y&getAddrDetails=Y&pageNum=1`;
+                let r = await fetchWithTimeout(url, {headers: {Authorization: await onemapToken()}});
+                if (r.status === 401) r = await fetchWithTimeout(url, {headers: {Authorization: await onemapToken(true)}});
                 if (!r.ok) { lastErr = 'HTTP ' + r.status; }
                 else {
                   const d = await r.json();
