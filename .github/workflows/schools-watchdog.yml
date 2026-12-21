@@ -11,9 +11,10 @@ name: Schools watchdog
 # in a commit (with the reason) or fix the pipeline.
 
 on:
-  schedule:
-    # Every Monday 03:00 UTC (Singapore Monday 11:00 SGT). Non-peak, catches drift within a week.
-    - cron: '0 3 * * 1'
+  # paused: private API closed 2026-11, awaiting SLA official access
+  # schedule:
+  #   # Every Monday 03:00 UTC (Singapore Monday 11:00 SGT). Non-peak, catches drift within a week.
+  #   - cron: '0 3 * * 1'
   workflow_dispatch:
   push:
     # Self-serve trigger: any change to the watchdog itself re-runs it. Touching
