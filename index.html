@@ -66,12 +66,9 @@ h1{font-size:20px;font-weight:500;margin-bottom:4px}
 .p-above{background:var(--warn-bg);color:var(--warn-text)}.p-fair{background:var(--ok-bg);color:var(--ok-text)}.p-below{background:var(--info-bg);color:var(--info-text)}.p-band{background:var(--bg2);color:var(--text2);border:0.5px solid var(--border)}.p-same{background:var(--ok-bg);color:var(--ok-text)}.p-green{background:#EAF3DE;color:#27500A}.p-amber{background:#FAEEDA;color:#633806}.p-red{background:#FCEBEB;color:#791F1F}
 .amenity-section{margin-bottom:1.25rem}.amenity-section:last-child{margin-bottom:0}
 .amenity-header{font-size:12px;font-weight:500;padding:4px 8px;border-radius:var(--radius);margin-bottom:8px;display:inline-block}
-.ah-mrt{background:#E8F4FD;color:#0A3D6B}.ah-school{background:var(--ok-bg);color:var(--ok-text)}.ah-school-2km{background:var(--warn-bg);color:var(--warn-text)}.ah-childcare{background:#F0EBF8;color:#4A1B7A}.ah-kindergarten{background:#FFF3E0;color:#7B3F00}.ah-mk{background:#E0F2E9;color:#1D5E3F}
+.ah-mrt{background:#E8F4FD;color:#0A3D6B}.ah-school{background:var(--ok-bg);color:var(--ok-text)}.ah-childcare{background:#F0EBF8;color:#4A1B7A}.ah-kindergarten{background:#FFF3E0;color:#7B3F00}.ah-mk{background:#E0F2E9;color:#1D5E3F}
 .amenity-item{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:0.5px solid var(--border);font-size:13px}.amenity-item:last-child{border-bottom:none}
 .amenity-name{color:var(--text);font-weight:500;font-size:12px;line-height:1.3;flex:1}.amenity-meta{text-align:right;flex-shrink:0;margin-left:8px}.amenity-dist{font-size:12px;color:var(--text);font-weight:500}.amenity-walk{font-size:10px;color:var(--text3)}.amenity-none{font-size:13px;color:var(--text3);padding:0.5rem 0}
-.schools-source-badge{font-size:11px;font-weight:500;padding:3px 8px;border-radius:var(--radius);margin-bottom:8px;display:inline-block;line-height:1.4;max-width:100%}
-.schools-source-live{background:var(--ok-bg);color:var(--ok-text)}
-.schools-source-fallback{background:var(--warn-bg);color:var(--warn-text)}
 .signal-item{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;padding:10px 0;border-bottom:0.5px solid var(--border)}.signal-item:last-child{border-bottom:none}
 .signal-left{display:flex;align-items:flex-start;gap:10px}
 .signal-icon{width:32px;height:32px;border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -195,8 +192,7 @@ h1{font-size:20px;font-weight:500;margin-bottom:4px}
 
   <div class="attribution">
     Contains information from
-    <a href="https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view" target="_blank">HDB Resale Flat Prices</a>,
-    <a href="https://data.gov.sg/datasets/d_688b934f82c1059ed0a6993d2a829089/view" target="_blank">MOE General Information of Schools</a>, and
+    <a href="https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view" target="_blank">HDB Resale Flat Prices</a> and
     <a href="https://data.gov.sg/datasets/d_696c994c50745b079b3684f0e90ffc53/view" target="_blank">ECDA Listing of Centres</a>
     accessed from data.gov.sg, made available under the
     <a href="https://data.gov.sg/open-data-licence" target="_blank">Singapore Open Data Licence version 1.0</a>.
@@ -1925,196 +1921,11 @@ const KINDERGARTENS=[
   {n:'MOE KINDERGARTEN @ GREENDALE',p:'828848',lat:1.39648,lng:103.91233},
   {n:'QUAYSIDE ISLE PREPARATORY SCHOOL',p:'098375',lat:1.24707,lng:103.8422}
 ];
-const PRIMARY_SCHOOLS=[
-  {n:'BLANGAH RISE PRIMARY SCHOOL',p:'109100',lat:1.27612,lng:103.80863},
-  {n:'QIFA PRIMARY SCHOOL',p:'128104',lat:1.31327,lng:103.75663},
-  {n:'NAN HUA PRIMARY SCHOOL',p:'128806',lat:1.3192,lng:103.7611},
-  {n:'PEI TONG PRIMARY SCHOOL',p:'129857',lat:1.31667,lng:103.76744},
-  {n:'CLEMENTI PRIMARY SCHOOL',p:'129903',lat:1.31506,lng:103.76314},
-  {n:'FAIRFIELD METHODIST SCHOOL (PRIMARY)',p:'139648',lat:1.301,lng:103.78546},
-  {n:'NEW TOWN PRIMARY SCHOOL',p:'148812',lat:1.29981,lng:103.79996},
-  {n:'QUEENSTOWN PRIMARY SCHOOL',p:'149303',lat:1.29553,lng:103.80765},
-  {n:'GAN ENG SENG PRIMARY SCHOOL',p:'158901',lat:1.2856,lng:103.81555},
-  {n:'ALEXANDRA PRIMARY SCHOOL',p:'159016',lat:1.29133,lng:103.82442},
-  {n:'ZHANGDE PRIMARY SCHOOL',p:'169485',lat:1.28421,lng:103.82595},
-  {n:'FARRER PARK PRIMARY SCHOOL',p:'217567',lat:1.31237,lng:103.85077},
-  {n:'ANGLO-CHINESE SCHOOL (JUNIOR)',p:'227988',lat:1.30935,lng:103.84095},
-  {n:'ST. MARGARET\'S SCHOOL (PRIMARY)',p:'228197',lat:1.30414,lng:103.84582},
-  {n:'RIVER VALLEY PRIMARY SCHOOL',p:'237993',lat:1.29418,lng:103.83602},
-  {n:'NANYANG PRIMARY SCHOOL',p:'268097',lat:1.32107,lng:103.80768},
-  {n:'HENRY PARK PRIMARY SCHOOL',p:'278790',lat:1.31668,lng:103.7843},
-  {n:'RAFFLES GIRLS\' PRIMARY SCHOOL',p:'289072',lat:1.33004,lng:103.8064},
-  {n:'MARYMOUNT CONVENT SCHOOL',p:'297754',lat:1.34044,lng:103.83981},
-  {n:'ST. JOSEPH\'S INSTITUTION JUNIOR',p:'309331',lat:1.31781,lng:103.84563},
-  {n:'SINGAPORE CHINESE GIRLS\' PRIMARY SCHOOL',p:'309437',lat:1.32063,lng:103.82816},
-  {n:'ANGLO-CHINESE SCHOOL (PRIMARY)',p:'309918',lat:1.31837,lng:103.83561},
-  {n:'FIRST TOA PAYOH PRIMARY SCHOOL',p:'319252',lat:1.34032,lng:103.85553},
-  {n:'PEI CHUN PUBLIC SCHOOL',p:'319320',lat:1.33678,lng:103.85534},
-  {n:'KHENG CHENG SCHOOL',p:'319580',lat:1.33734,lng:103.84715},
-  {n:'CHIJ PRIMARY (TOA PAYOH)',p:'319765',lat:1.33275,lng:103.84185},
-  {n:'HONG WEN SCHOOL',p:'327829',lat:1.32176,lng:103.85763},
-  {n:'BENDEMEER PRIMARY SCHOOL',p:'339948',lat:1.32181,lng:103.8654},
-  {n:'CEDAR PRIMARY SCHOOL',p:'349700',lat:1.33566,lng:103.87562},
-  {n:'ST ANDREW\'S SCHOOL (JUNIOR)',p:'359337',lat:1.3314,lng:103.86512},
-  {n:'MARIS STELLA HIGH SCHOOL',p:'368051',lat:1.34139,lng:103.87774},
-  {n:'CANOSSA CATHOLIC PRIMARY SCHOOL',p:'387621',lat:1.32664,lng:103.88223},
-  {n:'GEYLANG METHODIST SCHOOL (PRIMARY)',p:'389706',lat:1.31814,lng:103.88363},
-  {n:'KONG HWA SCHOOL',p:'399772',lat:1.311,lng:103.88835},
-  {n:'MAHA BODHI SCHOOL',p:'408931',lat:1.32858,lng:103.90131},
-  {n:'CHIJ (KATONG) PRIMARY',p:'424821',lat:1.30649,lng:103.91111},
-  {n:'HAIG GIRLS\' SCHOOL',p:'427072',lat:1.31194,lng:103.9029},
-  {n:'TANJONG KATONG PRIMARY SCHOOL',p:'437259',lat:1.30498,lng:103.9},
-  {n:'NGEE ANN PRIMARY SCHOOL',p:'449149',lat:1.30553,lng:103.91757},
-  {n:'TAO NAN SCHOOL',p:'449761',lat:1.30529,lng:103.91155},
-  {n:'ST. STEPHEN\'S SCHOOL',p:'455789',lat:1.31879,lng:103.91726},
-  {n:'OPERA ESTATE PRIMARY SCHOOL',p:'458436',lat:1.31997,lng:103.92375},
-  {n:'TEMASEK PRIMARY SCHOOL',p:'469300',lat:1.3172,lng:103.94576},
-  {n:'BEDOK GREEN PRIMARY SCHOOL',p:'469317',lat:1.32345,lng:103.93788},
-  {n:'YU NENG PRIMARY SCHOOL',p:'469623',lat:1.33398,lng:103.93202},
-  {n:'FENGSHAN PRIMARY SCHOOL',p:'469680',lat:1.32981,lng:103.93171},
-  {n:'ST. ANTHONY\'S CANOSSIAN PRIMARY SCHOOL',p:'469701',lat:1.33473,lng:103.94123},
-  {n:'RED SWASTIKA SCHOOL',p:'469719',lat:1.33406,lng:103.93432},
-  {n:'DAMAI PRIMARY SCHOOL',p:'479226',lat:1.33525,lng:103.92129},
-  {n:'TELOK KURAU PRIMARY SCHOOL',p:'479239',lat:1.3311,lng:103.91101},
-  {n:'MERIDIAN PRIMARY SCHOOL',p:'518798',lat:1.37551,lng:103.93495},
-  {n:'ELIAS PARK PRIMARY SCHOOL',p:'518866',lat:1.37506,lng:103.94529},
-  {n:'CASUARINA PRIMARY SCHOOL',p:'518935',lat:1.37246,lng:103.95702},
-  {n:'PASIR RIS PRIMARY SCHOOL',p:'518968',lat:1.37245,lng:103.96292},
-  {n:'WHITE SANDS PRIMARY SCHOOL',p:'519075',lat:1.36564,lng:103.96086},
-  {n:'PARK VIEW PRIMARY SCHOOL',p:'519524',lat:1.37802,lng:103.9392},
-  {n:'ANGSANA PRIMARY SCHOOL',p:'528565',lat:1.36361,lng:103.93894},
-  {n:'JUNYUAN PRIMARY SCHOOL',p:'528906',lat:1.34787,lng:103.93922},
-  {n:'POI CHING SCHOOL',p:'529067',lat:1.35765,lng:103.93525},
-  {n:'GONGSHANG PRIMARY SCHOOL',p:'529176',lat:1.35712,lng:103.94914},
-  {n:'EAST SPRING PRIMARY SCHOOL',p:'529258',lat:1.35268,lng:103.96168},
-  {n:'CHONGZHENG PRIMARY SCHOOL',p:'529392',lat:1.35061,lng:103.95132},
-  {n:'YUMIN PRIMARY SCHOOL',p:'529393',lat:1.35132,lng:103.95055},
-  {n:'TAMPINES PRIMARY SCHOOL',p:'529426',lat:1.35049,lng:103.94357},
-  {n:'TAMPINES NORTH PRIMARY SCHOOL',p:'529565',lat:1.36049,lng:103.94877},
-  {n:'ST. HILDA\'S PRIMARY SCHOOL',p:'529706',lat:1.34968,lng:103.93702},
-  {n:'CHANGKAT PRIMARY SCHOOL',p:'529896',lat:1.34023,lng:103.95208},
-  {n:'HOUGANG PRIMARY SCHOOL',p:'534238',lat:1.37738,lng:103.88081},
-  {n:'CHIJ OUR LADY OF THE NATIVITY',p:'534793',lat:1.3733,lng:103.89758},
-  {n:'HOLY INNOCENTS\' PRIMARY SCHOOL',p:'536451',lat:1.36694,lng:103.89411},
-  {n:'PAYA LEBAR METHODIST GIRLS\' SCHOOL (PRIMARY)',p:'536741',lat:1.35025,lng:103.88485},
-  {n:'YIO CHU KANG PRIMARY SCHOOL',p:'538720',lat:1.37793,lng:103.88564},
-  {n:'XINMIN PRIMARY SCHOOL',p:'538784',lat:1.37177,lng:103.88281},
-  {n:'MONTFORT JUNIOR SCHOOL',p:'538786',lat:1.37362,lng:103.88974},
-  {n:'PUNGGOL PRIMARY SCHOOL',p:'538787',lat:1.3782,lng:103.89467},
-  {n:'XINGHUA PRIMARY SCHOOL',p:'538882',lat:1.358,lng:103.89022},
-  {n:'SPRINGDALE PRIMARY SCHOOL',p:'544799',lat:1.39529,lng:103.88942},
-  {n:'PALM VIEW PRIMARY SCHOOL',p:'544822',lat:1.38377,lng:103.89135},
-  {n:'ANCHOR GREEN PRIMARY SCHOOL',p:'544969',lat:1.39037,lng:103.88717},
-  {n:'NORTH VISTA PRIMARY SCHOOL',p:'544974',lat:1.38255,lng:103.89626},
-  {n:'NAN CHIAU PRIMARY SCHOOL',p:'545080',lat:1.39221,lng:103.89118},
-  {n:'NORTH SPRING PRIMARY SCHOOL',p:'545088',lat:1.38706,lng:103.9032},
-  {n:'COMPASSVALE PRIMARY SCHOOL',p:'545091',lat:1.39445,lng:103.89781},
-  {n:'RIVERVALE PRIMARY SCHOOL',p:'545092',lat:1.39334,lng:103.90455},
-  {n:'SENG KANG PRIMARY SCHOOL',p:'545166',lat:1.38925,lng:103.89953},
-  {n:'ROSYTH SCHOOL',p:'555855',lat:1.37286,lng:103.87477},
-  {n:'ZHONGHUA PRIMARY SCHOOL',p:'556095',lat:1.36026,lng:103.86971},
-  {n:'YANGZHENG PRIMARY SCHOOL',p:'556108',lat:1.34898,lng:103.86847},
-  {n:'ST. GABRIEL\'S PRIMARY SCHOOL',p:'556742',lat:1.34931,lng:103.86231},
-  {n:'CHIJ OUR LADY OF GOOD COUNSEL',p:'558979',lat:1.35743,lng:103.86401},
-  {n:'JING SHAN PRIMARY SCHOOL',p:'569228',lat:1.37196,lng:103.85176},
-  {n:'TECK GHEE PRIMARY SCHOOL',p:'569299',lat:1.36565,lng:103.85101},
-  {n:'CHIJ ST. NICHOLAS GIRLS\' SCHOOL',p:'569405',lat:1.37348,lng:103.83425},
-  {n:'TOWNSVILLE PRIMARY SCHOOL',p:'569730',lat:1.35995,lng:103.85377},
-  {n:'ANDERSON PRIMARY SCHOOL',p:'569785',lat:1.3842,lng:103.84141},
-  {n:'MAYFLOWER PRIMARY SCHOOL',p:'569878',lat:1.37638,lng:103.84325},
-  {n:'ANG MO KIO PRIMARY SCHOOL',p:'569920',lat:1.36932,lng:103.83963},
-  {n:'AI TONG SCHOOL',p:'579646',lat:1.36058,lng:103.83302},
-  {n:'CATHOLIC HIGH SCHOOL',p:'579767',lat:1.35453,lng:103.8449},
-  {n:'KUO CHUAN PRESBYTERIAN PRIMARY SCHOOL',p:'579793',lat:1.3494,lng:103.85502},
-  {n:'PEI HWA PRESBYTERIAN PRIMARY SCHOOL',p:'597610',lat:1.33807,lng:103.77625},
-  {n:'BUKIT TIMAH PRIMARY SCHOOL',p:'598112',lat:1.33775,lng:103.76686},
-  {n:'METHODIST GIRLS\' SCHOOL (PRIMARY)',p:'599986',lat:1.33266,lng:103.78338},
-  {n:'JURONG PRIMARY SCHOOL',p:'609476',lat:1.34844,lng:103.73316},
-  {n:'YUHUA PRIMARY SCHOOL',p:'609558',lat:1.34292,lng:103.74086},
-  {n:'FUHUA PRIMARY SCHOOL',p:'609647',lat:1.3366,lng:103.73609},
-  {n:'LAKESIDE PRIMARY SCHOOL',p:'618310',lat:1.3382,lng:103.71809},
-  {n:'FRONTIER PRIMARY SCHOOL',p:'648200',lat:1.33641,lng:103.6997},
-  {n:'CORPORATION PRIMARY SCHOOL',p:'648347',lat:1.35149,lng:103.70758},
-  {n:'JURONG WEST PRIMARY SCHOOL',p:'648368',lat:1.33918,lng:103.6988},
-  {n:'XINGNAN PRIMARY SCHOOL',p:'649036',lat:1.34271,lng:103.68759},
-  {n:'WESTWOOD PRIMARY SCHOOL',p:'649188',lat:1.34771,lng:103.70047},
-  {n:'WEST GROVE PRIMARY SCHOOL',p:'649223',lat:1.34471,lng:103.69896},
-  {n:'RULANG PRIMARY SCHOOL',p:'649295',lat:1.34674,lng:103.71846},
-  {n:'SHUQUN PRIMARY SCHOOL',p:'649332',lat:1.34687,lng:103.72156},
-  {n:'BOON LAY GARDEN PRIMARY SCHOOL',p:'649930',lat:1.34284,lng:103.71286},
-  {n:'PRINCESS ELIZABETH PRIMARY SCHOOL',p:'659163',lat:1.34919,lng:103.74072},
-  {n:'LIANHUA PRIMARY SCHOOL',p:'659243',lat:1.35424,lng:103.75417},
-  {n:'ST. ANTHONY\'S PRIMARY SCHOOL',p:'659401',lat:1.36412,lng:103.74925},
-  {n:'DAZHONG PRIMARY SCHOOL',p:'659441',lat:1.35918,lng:103.74847},
-  {n:'BUKIT VIEW PRIMARY SCHOOL',p:'659634',lat:1.34586,lng:103.75367},
-  {n:'KEMING PRIMARY SCHOOL',p:'659762',lat:1.34553,lng:103.75645},
-  {n:'WEST VIEW PRIMARY SCHOOL',p:'677742',lat:1.38379,lng:103.76027},
-  {n:'GREENRIDGE PRIMARY SCHOOL',p:'677744',lat:1.38589,lng:103.76779},
-  {n:'ZHENGHUA PRIMARY SCHOOL',p:'679002',lat:1.37943,lng:103.7697},
-  {n:'CHIJ OUR LADY QUEEN OF PEACE',p:'679287',lat:1.3666,lng:103.76741},
-  {n:'BUKIT PANJANG PRIMARY SCHOOL',p:'679676',lat:1.3735,lng:103.76942},
-  {n:'BEACON PRIMARY SCHOOL',p:'679944',lat:1.38395,lng:103.77363},
-  {n:'WEST SPRING PRIMARY SCHOOL',p:'679946',lat:1.38918,lng:103.7664},
-  {n:'TECK WHYE PRIMARY SCHOOL',p:'688261',lat:1.38389,lng:103.75392},
-  {n:'UNITY PRIMARY SCHOOL',p:'688268',lat:1.40278,lng:103.7468},
-  {n:'YEW TEE PRIMARY SCHOOL',p:'689100',lat:1.39673,lng:103.75182},
-  {n:'KRANJI PRIMARY SCHOOL',p:'689189',lat:1.39356,lng:103.74736},
-  {n:'DE LA SALLE SCHOOL',p:'689285',lat:1.39471,lng:103.7432},
-  {n:'SOUTH VIEW PRIMARY SCHOOL',p:'689762',lat:1.38143,lng:103.74715},
-  {n:'CONCORD PRIMARY SCHOOL',p:'689814',lat:1.38027,lng:103.73655},
-  {n:'CHUA CHU KANG PRIMARY SCHOOL',p:'689905',lat:1.37776,lng:103.74183},
-  {n:'PIONEER PRIMARY SCHOOL',p:'699915',lat:1.35443,lng:103.73279},
-  {n:'RIVERSIDE PRIMARY SCHOOL',p:'737803',lat:1.447,lng:103.80189},
-  {n:'INNOVA PRIMARY SCHOOL',p:'737888',lat:1.42897,lng:103.79061},
-  {n:'GREENWOOD PRIMARY SCHOOL',p:'737942',lat:1.4399,lng:103.80473},
-  {n:'WOODGROVE PRIMARY SCHOOL',p:'738079',lat:1.43274,lng:103.79023},
-  {n:'WOODLANDS RING PRIMARY SCHOOL',p:'738240',lat:1.43485,lng:103.79741},
-  {n:'QIHUA PRIMARY SCHOOL',p:'738525',lat:1.44204,lng:103.78834},
-  {n:'WOODLANDS PRIMARY SCHOOL',p:'738853',lat:1.43658,lng:103.79179},
-  {n:'ADMIRALTY PRIMARY SCHOOL',p:'738907',lat:1.44263,lng:103.80004},
-  {n:'EVERGREEN PRIMARY SCHOOL',p:'738908',lat:1.44415,lng:103.79455},
-  {n:'MARSILING PRIMARY SCHOOL',p:'738927',lat:1.43384,lng:103.77364},
-  {n:'FUCHUN PRIMARY SCHOOL',p:'739063',lat:1.43048,lng:103.77819},
-  {n:'SI LING PRIMARY SCHOOL',p:'739067',lat:1.43241,lng:103.78604},
-  {n:'ENDEAVOUR PRIMARY SCHOOL',p:'757521',lat:1.45388,lng:103.81717},
-  {n:'NORTHOAKS PRIMARY SCHOOL',p:'757622',lat:1.45733,lng:103.81408},
-  {n:'WELLINGTON PRIMARY SCHOOL',p:'757702',lat:1.45169,lng:103.82252},
-  {n:'CANBERRA PRIMARY SCHOOL',p:'757714',lat:1.45125,lng:103.81586},
-  {n:'SEMBAWANG PRIMARY SCHOOL',p:'757715',lat:1.44575,lng:103.82115},
-  {n:'JIEMIN PRIMARY SCHOOL',p:'768515',lat:1.42769,lng:103.83043},
-  {n:'XISHAN PRIMARY SCHOOL',p:'768611',lat:1.43347,lng:103.83776},
-  {n:'AHMAD IBRAHIM PRIMARY SCHOOL',p:'768643',lat:1.43315,lng:103.83294},
-  {n:'YISHUN PRIMARY SCHOOL',p:'768679',lat:1.43398,lng:103.83405},
-  {n:'PEIYING PRIMARY SCHOOL',p:'768687',lat:1.41742,lng:103.83014},
-  {n:'HUAMIN PRIMARY SCHOOL',p:'768857',lat:1.42697,lng:103.84424},
-  {n:'CHONGFU SCHOOL',p:'768959',lat:1.4384,lng:103.83931},
-  {n:'NORTH VIEW PRIMARY SCHOOL',p:'768960',lat:1.42745,lng:103.84838},
-  {n:'NORTHLAND PRIMARY SCHOOL',p:'769026',lat:1.4213,lng:103.84079},
-  {n:'NAVAL BASE PRIMARY SCHOOL',p:'769028',lat:1.4159,lng:103.8391},
-  {n:'FERN GREEN PRIMARY SCHOOL',p:'797538',lat:1.39727,lng:103.88033},
-  {n:'SENGKANG GREEN PRIMARY SCHOOL',p:'797636',lat:1.39254,lng:103.87498},
-  {n:'FERNVALE PRIMARY SCHOOL',p:'797701',lat:1.3903,lng:103.87445},
-  {n:'NORTHSHORE PRIMARY SCHOOL',p:'828671',lat:1.41842,lng:103.90515},
-  {n:'PUNGGOL COVE PRIMARY SCHOOL',p:'828674',lat:1.41158,lng:103.8989},
-  {n:'OASIS PRIMARY SCHOOL',p:'828716',lat:1.40507,lng:103.9112},
-  {n:'VALOUR PRIMARY SCHOOL',p:'828728',lat:1.40744,lng:103.89876},
-  {n:'PUNGGOL GREEN PRIMARY SCHOOL',p:'828772',lat:1.40173,lng:103.89879},
-  {n:'WATERWAY PRIMARY SCHOOL',p:'828802',lat:1.39889,lng:103.91859},
-  {n:'HORIZON PRIMARY SCHOOL',p:'828819',lat:1.39955,lng:103.9134},
-  {n:'PUNGGOL VIEW PRIMARY SCHOOL',p:'828845',lat:1.40505,lng:103.9053},
-  {n:'GREENDALE PRIMARY SCHOOL',p:'828848',lat:1.39648,lng:103.91233},
-  {n:'MEE TOH SCHOOL',p:'828867',lat:1.39485,lng:103.90857},
-  {n:'EDGEFIELD PRIMARY SCHOOL',p:'828869',lat:1.40009,lng:103.90785},
-  {n:'CANTONMENT PRIMARY SCHOOL',p:'088256',lat:1.27547,lng:103.83996},
-  {n:'CHIJ (KELLOCK)',p:'099757',lat:1.27502,lng:103.82816},
-  {n:'RADIN MAS PRIMARY SCHOOL',p:'099840',lat:1.2749,lng:103.82412}
-];
 const AMENITY_DATA_DATE='May 2026'; // UPDATE THIS when refreshing static data
-const SCHOOLS_WORKER_URL='https://hdb-schools-parity.hdb-analyser.workers.dev';
+const WORKER_URL='https://hdb-schools-parity.hdb-analyser.workers.dev';
 // OneMap elastic/search needs an auth token since Dec 2026; the Worker holds it
 // and returns OneMap's JSON verbatim (returnGeom/getAddrDetails added server-side).
-const ONEMAP=`${SCHOOLS_WORKER_URL}/search`;
-const SCHOOLS_WORKER_TIMEOUT_MS=3000;
+const ONEMAP=`${WORKER_URL}/search`;
 const BANDS=[{label:'Low (1–6)',min:1,max:6},{label:'Mid-low (7–12)',min:7,max:12},{label:'Mid-high (13–18)',min:13,max:18},{label:'High (19–24)',min:19,max:24},{label:'Very high (25+)',min:25,max:99}];
 
 const MRT_STATIONS=[
@@ -3671,24 +3482,6 @@ function renderTable(records,med){
     const modelCell=showModel?`<td class="hide-mobile">${esc(r.flat_model||'—')}</td>`:'';
     return`<tr><td>${formatMonth(r.month)}</td><td class="hide-mobile">${esc(r.block)}</td><td>${formatStorey(r.storey_range)}</td>${modelCell}<td class="hide-mobile">${area}</td><td>${formatPriceCell(price)}</td><td class="hide-mobile">${psfV}</td><td class="hide-mobile">${esc(r.lease_commence_date||'—')}</td><td><span class="pill ${lf.cls}">${lf.txt}</span></td><td class="hide-mobile"><span class="pill ${isSame?'p-same':'p-band'}">${esc(rb.label.split('(')[0].trim())}</span></td><td class="hide-mobile"><span class="pill ${tc}">${tt}</span></td></tr>`;
   }).join('');
-}
-
-async function fetchOneMapSchools(){
-  if(!resolvedBlock||resolvedLat===null||resolvedLng===null)return null;
-  const rawPostal=document.getElementById('postal').value.trim();
-  const postal=/^\d{4,5}$/.test(rawPostal)?rawPostal.padStart(6,'0'):rawPostal;
-  if(!/^\d{6}$/.test(postal))return null;
-  const ctrl=new AbortController();
-  const timer=setTimeout(()=>ctrl.abort(),SCHOOLS_WORKER_TIMEOUT_MS);
-  try{
-    const url=`${SCHOOLS_WORKER_URL}/?postalcode=${encodeURIComponent(postal)}&hbn=${encodeURIComponent(resolvedBlock)}`;
-    const r=await fetch(url,{signal:ctrl.signal});
-    clearTimeout(timer);
-    if(!r.ok)return null;
-    const j=await r.json();
-    if(!Array.isArray(j?.SearchResults)||j.SearchResults.length===0)return null;
-    return j;
-  }catch(e){clearTimeout(timer);return null;}
 }
 
 async function renderAmenitiesTab(){
