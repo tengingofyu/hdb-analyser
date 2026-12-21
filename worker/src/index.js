@@ -194,8 +194,175 @@ async function statsResponse() {
   });
 }
 
+// ── /search: authenticated OneMap geocoder proxy ───────────────────────────
+//
+// OneMap's elastic/search started returning 401 without a token (Dec 2026).
+// The page can't hold a token (public repo), so the Worker logs in with the
+// ONEMAP_EMAIL / ONEMAP_PASSWORD secrets, keeps the JWT in module scope, and
+// forwards the search. OneMap's JSON is returned byte-for-byte so the client's
+// parsing (results[0].BLK_NO / ROAD_NAME / LATITUDE / LONGITUDE) is unchanged.
+//
+//   GET /search?searchVal=141095
+//   200  OneMap body verbatim  { found, totalNumPages, pageNum, results: [...] }
+//   400  { error: "bad_search" }
+//   403  forbidden_origin (no CORS headers at all)
+//   429  rate_limited (shared per-IP limiter with the schools route)
+//   502  { error: "upstream_status" | "upstream_timeout" | "upstream_error" |
+//          "upstream_bad_json" | "auth_failed", upstream_status? }
+//   503  { error: "daily_upstream_cap" } | { error: "not_configured" }
+//
+// Token and credentials are never logged and never appear in any response body.
+const SEARCH_URL         = 'https://www.onemap.gov.sg/api/common/elastic/search';
+const TOKEN_URL          = 'https://www.onemap.gov.sg/api/auth/post/getToken';
+const TOKEN_REFRESH_MARGIN_MS = 10 * 60 * 1000;   // refresh when < 10 min left
+const SEARCH_CACHE_TTL_SECONDS = 24 * 60 * 60;
+const SEARCH_DAILY_UPSTREAM_CAP = 5_000;
+// 6-digit postal, or a short address string from a fixed character set.
+const SEARCH_VAL_RE = /^(?:\d{6}|[A-Za-z0-9 #\-\/.,]{1,60})$/;
+
+// Module-scope token cache: survives across requests within one isolate.
+// tokenPromise de-duplicates concurrent refreshes.
+let tokenCache = { token: null, expMs: 0 };
+let tokenPromise = null;
+
+function jwtExpMs(token) {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const exp = JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4))).exp;
+    return typeof exp === 'number' ? exp * 1000 : 0;
+  } catch (e) { return 0; }
+}
+
+async function fetchNewToken(env) {
+  const r = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+    body: JSON.stringify({ email: env.ONEMAP_EMAIL, password: env.ONEMAP_PASSWORD }),
+  });
+  if (!r.ok) {
+    const err = new Error('getToken failed'); err.upstreamStatus = r.status; throw err;
+  }
+  const j = await r.json();
+  if (!j || typeof j.access_token !== 'string') {
+    const err = new Error('getToken returned no access_token'); err.upstreamStatus = r.status; throw err;
+  }
+  // Prefer the JWT's own exp; fall back to OneMap's expiry_timestamp (seconds).
+  const expMs = jwtExpMs(j.access_token) || (Number(j.expiry_timestamp) * 1000) || 0;
+  tokenCache = { token: j.access_token, expMs };
+  return j.access_token;
+}
+
+async function getToken(env, { force = false } = {}) {
+  if (!force && tokenCache.token && tokenCache.expMs - Date.now() > TOKEN_REFRESH_MARGIN_MS) {
+    return tokenCache.token;
+  }
+  if (!tokenPromise) {
+    tokenPromise = fetchNewToken(env).finally(() => { tokenPromise = null; });
+  }
+  return tokenPromise;
+}
+
+function searchUpstream(searchVal, token, signal) {
+  const url = `${SEARCH_URL}?searchVal=${encodeURIComponent(searchVal)}&returnGeom=Y&getAddrDetails=Y&pageNum=1`;
+  return fetch(url, {
+    headers: { 'Authorization': token, 'Accept': 'application/json', 'User-Agent': 'hdb-analyser-worker/1' },
+    signal,
+  });
+}
+
+async function handleSearch(request, env, ctx, url) {
+  if (!originAllowed(request)) {
+    // Deliberately no CORS headers: a foreign origin gets nothing it can read.
+    return new Response(JSON.stringify({ error: 'forbidden_origin' }), {
+      status: 403, headers: { 'content-type': 'application/json; charset=utf-8' },
+    });
+  }
+  const today = utcDateKey();
+  ctx.waitUntil(bumpCounter('search_requests', today, ctx));
+
+  const searchVal = (url.searchParams.get('searchVal') || '').trim();
+  if (!SEARCH_VAL_RE.test(searchVal) || !/[A-Za-z0-9]/.test(searchVal) ||
+      (/^\d+$/.test(searchVal) && searchVal.length !== 6)) {
+    return errorResponse('bad_search', 'searchVal must be a 6-digit postal or a short address (<=60 chars of A-Z 0-9 space # - / . ,)', 400);
+  }
+  if (!env.ONEMAP_EMAIL || !env.ONEMAP_PASSWORD) {
+    return errorResponse('not_configured', 'Search is not configured', 503);
+  }
+
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  const rl = await checkRateLimit(ip, ctx);
+  if (!rl.ok) {
+    const resp = errorResponse('rate_limited', `Rate limit exceeded (${RATE_LIMIT_PER_MINUTE}/min per IP)`, 429);
+    resp.headers.set('retry-after', String(RATE_LIMIT_WINDOW_SECONDS));
+    return resp;
+  }
+
+  const cacheKey = new Request(`https://cache.internal/search?v=${encodeURIComponent(searchVal.toUpperCase())}`, { method: 'GET' });
+  const cache = caches.default;
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const headers = new Headers(cached.headers);
+    headers.set('x-cache', 'HIT');
+    for (const [k, v] of Object.entries(corsHeaders())) headers.set(k, v);
+    return new Response(cached.body, { status: 200, headers });
+  }
+
+  if (await readCounter('search_upstream', today) >= SEARCH_DAILY_UPSTREAM_CAP) {
+    return errorResponse('daily_upstream_cap', `Daily search cap reached (${SEARCH_DAILY_UPSTREAM_CAP}).`, 503);
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  let upstream;
+  try {
+    let token = await getToken(env);
+    ctx.waitUntil(bumpCounter('search_upstream', today, ctx));
+    upstream = await searchUpstream(searchVal, token, controller.signal);
+    if (upstream.status === 401) {
+      // Token revoked/expired early: refresh once and retry once.
+      token = await getToken(env, { force: true });
+      upstream = await searchUpstream(searchVal, token, controller.signal);
+    }
+  } catch (e) {
+    clearTimeout(timer);
+    if (e.upstreamStatus !== undefined) {
+      return jsonResponse(502, { error: 'auth_failed', upstream_status: e.upstreamStatus });
+    }
+    return jsonResponse(502, { error: e.name === 'AbortError' ? 'upstream_timeout' : 'upstream_error' });
+  }
+  clearTimeout(timer);
+
+  if (!upstream.ok) {
+    return jsonResponse(502, { error: 'upstream_status', upstream_status: upstream.status });
+  }
+  const text = await upstream.text();
+  let payload;
+  try { payload = JSON.parse(text); } catch (e) {
+    return jsonResponse(502, { error: 'upstream_bad_json', upstream_status: upstream.status });
+  }
+  if (!payload || !Array.isArray(payload.results)) {
+    return jsonResponse(502, { error: 'upstream_shape', upstream_status: upstream.status });
+  }
+
+  const response = new Response(text, {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      ...corsHeaders(),
+      'cache-control': `public, max-age=${SEARCH_CACHE_TTL_SECONDS}`,
+      'x-cache': 'MISS',
+    },
+  });
+  // Cache only real hits; an empty result could be transient upstream weirdness.
+  if (payload.results.length > 0) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
 export default {
   async fetch(request, env, ctx) {
+    if (request.method === 'GET' && new URL(request.url).pathname === '/search') {
+      return handleSearch(request, env, ctx, new URL(request.url));
+    }
     // Preflight (browser sends this before actual GET; respond fast and cacheable).
     // Also enforce Origin allowlist here so cross-origin fetches never even reach GET.
     if (request.method === 'OPTIONS') {
