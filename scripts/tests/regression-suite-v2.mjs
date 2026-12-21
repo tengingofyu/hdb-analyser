@@ -284,22 +284,26 @@ console.log('\n═══ D. CONSISTENCY ═══');
 
 // ── E. AMENITIES ──────────────────────────────────────────────────────
 console.log('\n═══ E. AMENITIES ═══');
-{ const page = await newPageWithBeaconHook(); await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });
+{ // E1: schools card is official-source-only — a pointer to OneMap SchoolQuery,
+  // no self-computed distance bands, counts or school lists (owner decision 2026-12-21).
+  const page = await newPageWithBeaconHook();
+  const schoolsRouteCalls = [];
+  page.on('request', r => { if (/workers\.dev\/\?postalcode=/.test(r.url())) schoolsRouteCalls.push(r.url()); });
+  await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });
   await runQuickThenFull(page, { postal: '600268', flatType: '4 ROOM', floor: 10 });
   await goToFullThenExtract(page);
   await page.evaluate(() => window.showTab && showTab('amenities'));
   await new Promise(r => setTimeout(r, 4000));
   const state = await page.evaluate(() => {
     const el = document.getElementById('schoolsSection');
-    const html = el?.textContent || '';
-    const mode = el?.querySelector('.schools-source-live') ? 'live'
-               : el?.querySelector('.schools-source-fallback') ? 'fallback' : 'none';
-    return { html, mode };
+    const text = el?.textContent || '';
+    const link = el?.querySelector('a[href="https://www.onemap.gov.sg/school"]');
+    return { text, hasLink: !!link, linkText: link?.textContent || '' };
   });
-  const has = re => new RegExp(re, 'i').test(state.html);
-  record('E1', '600268 schools list has Yuhua + Princess Elizabeth (Worker LIVE or fallback)',
-    has('YUHUA') && has('PRINCESS ELIZABETH') && (state.mode === 'live' || state.mode === 'fallback'),
-    `mode=${state.mode} Yuhua=${has('YUHUA')} PrincessElizabeth=${has('PRINCESS ELIZABETH')}`);
+  const noDistances = !/\d\s*k?m\b|within|HSD|straight-line|YUHUA|PRINCESS ELIZABETH/i.test(state.text);
+  record('E1', '600268 schools card = official SchoolQuery link only (no distances/lists, no schools-route call)',
+    state.hasLink && /OneMap SchoolQuery/.test(state.text) && noDistances && schoolsRouteCalls.length === 0,
+    `link=${state.hasLink} noDistances=${noDistances} schoolsRouteCalls=${schoolsRouteCalls.length} text="${state.text.replace(/\s+/g,' ').slice(0,160)}"`);
   await page.close();
 }
 { const page = await newPageWithBeaconHook(); await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });
@@ -315,24 +319,18 @@ console.log('\n═══ E. AMENITIES ═══');
     `resolvedTag="${q.resolvedTag.trim()}" nslNamed=${nslNamed} JRL=${hasJRL} amSample="${amHtml.replace(/\s+/g,' ').slice(0,200)}"`);
   await page.close();
 }
-{ const page = await newPageWithBeaconHook(); await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });
+{ // E3: Value tab carries no school-proximity signal (no computed school numbers anywhere).
+  const page = await newPageWithBeaconHook(); await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });
   await runQuickThenFull(page, { postal: '560472', flatType: '4 ROOM', floor: 10 });
   await goToFullThenExtract(page);
-  await page.evaluate(() => window.showTab && showTab('amenities'));
-  await new Promise(r => setTimeout(r, 4000));
+  await page.evaluate(() => window.showTab && showTab('value'));
+  await new Promise(r => setTimeout(r, 1500));
   const state = await page.evaluate(() => {
-    const el = document.getElementById('schoolsSection');
-    const inner = el?.innerHTML || '';
-    const contentHtml = document.getElementById('amenitiesContent')?.innerHTML || '';
-    return {
-      hasSourceBadge: /schools-source-live|schools-source-fallback/.test(inner),
-      hasBandLabel: /HSD|straight-line/i.test(inner),
-      hasOneMapLink: /onemap\.gov\.sg\/school/i.test(contentHtml),
-    };
+    const sig = document.getElementById('valueSignals')?.textContent || '';
+    return { schoolSignal: /school|Phase 2[BC]/i.test(sig) || !!document.getElementById('school-signal'), sample: sig.replace(/\s+/g,' ').slice(0,160) };
   });
-  record('E3', 'schools section shows source badge + band label + OneMap link',
-    state.hasSourceBadge && state.hasBandLabel && state.hasOneMapLink,
-    `badge=${state.hasSourceBadge} band=${state.hasBandLabel} onemapLink=${state.hasOneMapLink}`);
+  record('E3', 'Value tab has no school signal',
+    !state.schoolSignal, `schoolSignal=${state.schoolSignal} signals="${state.sample}"`);
   await page.close();
 }
 

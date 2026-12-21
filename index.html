@@ -3703,36 +3703,16 @@ async function renderAmenitiesTab(){
   }).join(''):'<p class="amenity-none">No MRT/LRT stations within 2km</p>';
   document.getElementById('amenitiesContent').innerHTML=`
     <div class="amenity-section"><span class="amenity-header ah-mrt">🚇 MRT / LRT stations within 2km</span>${mrtHtml}</div>
-    <div class="amenity-section" id="schoolsSection"><span class="amenity-header ah-school">🏫 Primary schools nearby</span><p style="font-size:12px;color:var(--text2)">Geocoding schools...</p></div>
+    <div class="amenity-section" id="schoolsSection"><span class="amenity-header ah-school">🏫 Primary schools</span></div>
     <div class="amenity-section" id="kindergartenSection"><span class="amenity-header ah-kindergarten">🎓 Kindergartens within 1km</span><p style="font-size:12px;color:var(--text2)">Loading kindergartens...</p></div>
     <div class="amenity-section" id="childcareSection"><span class="amenity-header ah-childcare">🧒 Childcare centres within 1km</span><p style="font-size:12px;color:var(--text2)">Loading childcare centres...</p></div>`;
-  // Primary schools — Worker-first (authoritative HSD), fall back to static straight-line on ANY failure
-  const staticNearby = PRIMARY_SCHOOLS
-    .map(s => ({...s, km: hkm(resolvedLat, resolvedLng, s.lat, s.lng)}))
-    .filter(s => s.km <= 2.0)
-    .sort((a, b) => a.km - b.km);
-  const staticS1km = staticNearby.filter(s => s.km <= 1.0);
-  const staticS2km = staticNearby.filter(s => s.km > 1.0 && s.km <= 2.0);
-  const oneMapSchools = await fetchOneMapSchools();
-  if(oneMapSchools){
-    const live1 = oneMapSchools.SearchResults.filter(s => s.DIST_CODE === '1');
-    const live2 = oneMapSchools.SearchResults.filter(s => s.DIST_CODE === '2');
-    const ts = oneMapSchools.Timestamp ? String(oneMapSchools.Timestamp).trim() : 'today';
-    const row = s => `<div class="amenity-item"><div class="amenity-name">${esc(s.SCHOOLNAME)}</div></div>`;
-    document.getElementById('schoolsSection').innerHTML=`<span class="amenity-header ah-school">🏫 Primary schools nearby</span>
-      <div><span class="schools-source-badge schools-source-live">Source: OneMap School Query · as of ${esc(ts)}</span></div>
-      <div style="margin-bottom:0.75rem"><div class="amenity-header ah-school" style="margin-bottom:8px">Within 1km (HSD)</div>${live1.length?live1.map(row).join(''):'<p class="amenity-none">None within 1km</p>'}</div>
-      <div style="margin-bottom:0.5rem"><div class="amenity-header ah-school-2km" style="margin-bottom:8px">1–2km (HSD)</div>${live2.length?live2.map(row).join(''):'<p class="amenity-none">None within 1–2km</p>'}</div>
-      <p style="font-size:11px;color:var(--text3);margin-top:0.5rem;line-height:1.5">HSD = Home-School Distance, the authoritative measure used in P1 registration. See <a href="https://www.onemap.gov.sg/school" target="_blank" rel="noopener" style="color:#378ADD">OneMap School Query</a>.</p>`;
-    updateSchoolSignal(live1.map(s => ({name: s.SCHOOLNAME})), live2.map(s => ({name: s.SCHOOLNAME})));
-  } else {
-    document.getElementById('schoolsSection').innerHTML=`<span class="amenity-header ah-school">🏫 Primary schools nearby</span>
-      <div><span class="schools-source-badge schools-source-fallback">Approximate (straight-line) — live data unavailable</span></div>
-      <div style="margin-bottom:0.75rem"><div class="amenity-header ah-school" style="margin-bottom:8px">Within 1km (straight-line)</div>${staticS1km.length?staticS1km.map(s=>`<div class="amenity-item"><div class="amenity-name">${esc(s.n)}</div><div class="amenity-meta"><div class="amenity-dist">${Math.round(s.km*1000)}m</div></div></div>`).join(''):'<p class="amenity-none">None within 1km</p>'}</div>
-      <div style="margin-bottom:0.5rem"><div class="amenity-header ah-school-2km" style="margin-bottom:8px">1–2km (straight-line)</div>${staticS2km.length?staticS2km.map(s=>`<div class="amenity-item"><div class="amenity-name">${esc(s.n)}</div><div class="amenity-meta"><div class="amenity-dist">${Math.round(s.km*1000)}m</div></div></div>`).join(''):'<p class="amenity-none">None within 1–2km</p>'}</div>
-      <p style="font-size:11px;color:var(--text3);margin-top:0.5rem;line-height:1.5">Approximate straight-line distances. For the authoritative Home-School Distance list used in P1 registration, use <a href="https://www.onemap.gov.sg/school" target="_blank" rel="noopener" style="color:#378ADD">OneMap School Query</a>.</p>`;
-    updateSchoolSignal(staticS1km.map(s => ({name: s.n})), staticS2km.map(s => ({name: s.n})));
-  }
+  // Primary schools — official source only. HSD category for P1 registration is
+  // OneMap SchoolQuery's (what MOE uses). The private API it runs on now needs a
+  // website session, so until SLA grants official access we show NO self-computed
+  // distances or counts — only a pointer to the official tool.
+  document.getElementById('schoolsSection').innerHTML=`<span class="amenity-header ah-school">🏫 Primary schools</span>
+      <p style="font-size:13px;color:var(--text2);line-height:1.5;margin:0 0 0.75rem">Home-school distance for P1 registration is decided by OneMap SchoolQuery, the official source MOE uses. Check this block's official category there.</p>
+      <a class="btn btn-secondary" href="https://www.onemap.gov.sg/school" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-size:13px;box-sizing:border-box">Check on OneMap SchoolQuery ↗</a>`;
   // Kindergartens (ECDA KN + MOE MK) - static lookup updated monthly by GitHub Actions
   const kgNearby = KINDERGARTENS
     .map(k => ({...k, km: hkm(resolvedLat, resolvedLng, k.lat, k.lng), isMK: k.n.startsWith('MOE KINDERGARTEN @ ')}))
@@ -3752,7 +3732,7 @@ async function renderAmenitiesTab(){
   if(amCard&&!amCard.querySelector('.amenity-reminder')){
     const rem=document.createElement('div');rem.className='amenity-reminder';
     rem.style.cssText='font-size:11px;color:var(--text3);margin-top:1rem;padding-top:0.75rem;border-top:0.5px solid var(--border);line-height:1.7';
-    rem.innerHTML=`📅 School data last updated <strong>${AMENITY_DATA_DATE}</strong> — verify annually via <a href="https://www.onemap.gov.sg/school" target="_blank" style="color:#378ADD">OneMap School Query</a>.<br>MRT distances are straight-line. For P1 registration, use the <a href="https://www.moe.gov.sg/primary/p1-registration" target="_blank" style="color:#378ADD">MOE e-Registration portal</a>.`;
+    rem.innerHTML=`📅 Kindergarten and childcare data last updated <strong>${AMENITY_DATA_DATE}</strong>.<br>MRT distances are straight-line. For P1 registration, use the <a href="https://www.moe.gov.sg/primary/p1-registration" target="_blank" style="color:#378ADD">MOE e-Registration portal</a>.`;
     amCard.appendChild(rem);
   }
 }
@@ -3772,7 +3752,6 @@ function renderValueTab(records,mb){
   const userFloor=Math.max(1,+document.getElementById('floor_num').value||1),signals=[];
   if(medLease!==null){const pos=medLease>=60,neg=medLease<30;signals.push({icon:'📋',iconCls:pos?'signal-icon-pos':neg?'signal-icon-neg':'signal-icon-cau',badgeCls:pos?'sb-pos':neg?'sb-neg':'sb-cau',badge:pos?'Positive':neg?'Caution':'Watch',name:'Remaining lease',desc:pos?`${medLease} years remaining — CPF unrestricted, strong resale appeal.`:neg?`${medLease} years remaining — CPF cannot be used. Bank loan restrictions apply.`:`${medLease} years remaining — CPF may be restricted. Verify with CPF Board.`});}
   if(nearestMrt){const km=nearestMrt.km,pos=km<0.5,good=km<1.0,neu=km<2.0;signals.push({icon:'🚇',iconCls:pos||good?'signal-icon-pos':neu?'signal-icon-neu':'signal-icon-neg',badgeCls:pos?'sb-pos':good?'sb-pos':neu?'sb-neu':'sb-neg',badge:pos?'Strong positive':good?'Positive':neu?'Neutral':'Negative',name:'MRT proximity',desc:`${esc(nearestMrt.n)} (${esc(nearestMrt.l)}) is ${Math.round(km*1000)}m away (~${Math.round(km*1000/80)} min walk). ${pos?'Walking distance — strong value driver.':good?'Within 1km — solid connectivity premium.':neu?'1–2km — moderate transit access.':'Beyond 2km.'}`});}
-  signals.push({icon:'🏫',iconCls:'signal-icon-neu',badgeCls:'sb-neu',badge:'Loading',name:'Primary school proximity',desc:'Checking nearby schools...',id:'school-signal'});
   if(months.length>=3){const r=trendSlope>300,f=trendSlope<-300;signals.push({icon:'📈',iconCls:r?'signal-icon-pos':f?'signal-icon-neg':'signal-icon-neu',badgeCls:r?'sb-pos':f?'sb-neg':'sb-neu',badge:r?'Positive':f?'Negative':'Neutral',name:'Price trend',desc:r?`Prices trending up — sellers' market conditions.`:f?`Prices trending down — buyers have negotiating room.`:`Prices broadly stable.`});}
   if(fpPct!==null){const isHigh=userFloor>=13,strong=Math.abs(fpPct)>=10;signals.push({icon:'🏢',iconCls:isHigh&&strong?'signal-icon-pos':!isHigh&&strong?'signal-icon-neg':'signal-icon-neu',badgeCls:isHigh&&strong?'sb-pos':!isHigh&&strong?'sb-neg':'sb-neu',badge:`${fpPct}% floor premium`,name:'Floor premium',desc:`High-floor units (~13th+) transact ~${fpPct}% ${fpPct>=0?'above':'below'} low-floor in comparable transactions. ${isHigh?'Your floor benefits from this.':'Lower floors trade at a discount here.'}`});}
   if(medBSqm&&medSqm){const diff=medBSqm-medSqm,larger=diff>5;signals.push({icon:'📐',iconCls:larger?'signal-icon-pos':'signal-icon-neu',badgeCls:larger?'sb-pos':'sb-neu',badge:larger?'Above median size':diff<-5?'Below median size':'At median size',name:'Unit size',desc:`Block ${esc(resolvedBlock)} ${esc(selectedFlatType)} median: ${medBSqm} sqm. Area average: ${medSqm} sqm. ${larger?'Larger than area average — size premium applies.':diff<-5?'Smaller than area average.':'Typical size.'}`});}
@@ -3809,18 +3788,8 @@ function renderValueTab(records,mb){
   document.getElementById('appreciationContent').innerHTML=appHtml;
 }
 
-function updateSchoolSignal(s1km,s2km){
-  const el=document.getElementById('school-signal');if(!el)return;
-  const has1=s1km.length>0,has2=s2km.length>0,iconCls=has1?'signal-icon-pos':'signal-icon-neu',badgeCls=has1?'sb-pos':'sb-neu',badge=has1?'Positive':'Neutral';
-  const desc=has1?`${s1km.length} school${s1km.length!==1?'s':''} within 1km (Phase 2B): ${s1km.slice(0,3).map(s=>esc(s.name)).join(', ')}${s1km.length>3?'…':''}.${has2?` Plus ${s2km.length} within 2km (Phase 2C).`:''}`
-    :has2?`No schools within 1km. ${s2km.length} within 2km (Phase 2C): ${s2km.slice(0,3).map(s=>esc(s.name)).join(', ')}${s2km.length>3?'…':''}.`:'No primary schools within 2km.';
-  el.innerHTML=`<div class="signal-left"><div class="signal-icon ${iconCls}">🏫</div><div><div class="signal-name">Primary school proximity</div><div class="signal-desc">${desc}</div></div></div><span class="signal-badge ${badgeCls}">${badge}</span>`;
-  updateValueSummary();
-}
-
-// Recompute the value-tab summary bar from live DOM signal badges. Called after any
-// async signal update (currently only updateSchoolSignal) so the summary stays honest
-// once the Worker resolves and schools flip from Loading to Positive/Neutral.
+// Recompute the value-tab summary bar from live DOM signal badges. Called at the end
+// of renderValueTab (and safe to call again after any future async signal update).
 function updateValueSummary(){
   const sumEl=document.getElementById('valueSummary');if(!sumEl)return;
   const badges=[...document.querySelectorAll('#valueSignals .signal-badge')];
