@@ -345,10 +345,15 @@ console.log('\n═══ F. VALUE TAB WORDING (after Fix 3) ═══');
   await new Promise(r => setTimeout(r, 1500));
   const state = await page.evaluate(() => {
     const summary = document.getElementById('valueSummary')?.textContent?.trim() || '';
-    const badges = [...document.querySelectorAll('#valueSignals .signal-badge')].map(el => el.textContent.trim());
-    const pos = badges.filter(b => /positive/i.test(b)).length;
-    const neg = badges.filter(b => /negative/i.test(b)).length;
-    const cau = badges.filter(b => /watch|caution/i.test(b)).length;
+    // Count exactly as the page's updateValueSummary() does: by the badge's colour
+    // class (sb-pos / sb-neg / sb-cau), not its label. Labels like "10% floor
+    // premium" are styled negative without saying "Negative", so label-counting
+    // disagreed with what the user sees and with the summary the page computes.
+    const badgeEls = [...document.querySelectorAll('#valueSignals .signal-badge')];
+    const pos = badgeEls.filter(b => b.classList.contains('sb-pos')).length;
+    const neg = badgeEls.filter(b => b.classList.contains('sb-neg')).length;
+    const cau = badgeEls.filter(b => b.classList.contains('sb-cau')).length;
+    const badges = badgeEls;
     return { summary, pos, neg, cau, total: badges.length };
   });
   const noContradiction = !(/favourable/i.test(state.summary) && state.pos === 0);
