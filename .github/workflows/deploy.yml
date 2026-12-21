@@ -3,6 +3,14 @@ name: Deploy to Pages
 on:
   push:
     branches: [main]
+  # update-coords pushes its data commit with GITHUB_TOKEN, and pushes made with
+  # GITHUB_TOKEN never trigger other workflows, so monthly data only went live
+  # at the next human push. Redeploy whenever Update Coordinates finishes OK.
+  # For workflow_run, checkout gets the latest commit on main (incl. that push).
+  workflow_run:
+    workflows: [Update Coordinates]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -11,6 +19,7 @@ permissions:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
