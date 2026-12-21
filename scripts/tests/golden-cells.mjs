@@ -11,6 +11,7 @@
 
 import puppeteer from 'puppeteer-core';
 import { usePagesOriginForLocal } from './local-origin.mjs';
+import { useFrozenDataGov, assertNoMissingFixtures } from './datagov-fixtures.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -24,6 +25,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-web-security', '--user-data-dir=/tmp/hdb-test/pupp-profile-golden'],
 });
 usePagesOriginForLocal(browser, URL);
+useFrozenDataGov(browser);  // frozen data.gov.sg rows + clock at the harness's as-of date
 
 const cells = [];  // collect summaries for the baseline emit
 function record(id, meta, extra = {}) {
@@ -468,6 +470,7 @@ for (const mf of mobileFixtures) {
 }
 
 await browser.close();
+const fixturesOk = assertNoMissingFixtures();
 
 // Emit the baseline text file
 const summary = {
@@ -491,3 +494,4 @@ if (truncationFailures.length) {
   process.exit(2);
 }
 console.log('\n✓ TRUNCATION GATE PASSED — no numeric column clipped at 390px');
+if (!fixturesOk) process.exit(2);

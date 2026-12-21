@@ -11,6 +11,7 @@
 
 import puppeteer from 'puppeteer-core';
 import { usePagesOriginForLocal } from './local-origin.mjs';
+import { useFrozenDataGov, assertNoMissingFixtures } from './datagov-fixtures.mjs';
 
 const URL = process.env.URL || 'http://localhost:8765/index.html';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -26,6 +27,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-web-security', '--user-data-dir=/tmp/hdb-test/pupp-profile-absent'],
 });
 usePagesOriginForLocal(browser, URL);
+useFrozenDataGov(browser);  // frozen data.gov.sg rows + clock at the harness's as-of date
 
 async function probe(postal, flatType) {
   const page = await browser.newPage();
@@ -88,8 +90,9 @@ for (const t of ['1 ROOM', '2 ROOM', '3 ROOM', '4 ROOM', '5 ROOM', 'EXECUTIVE'])
 }
 
 await browser.close();
+const fixturesOk = assertNoMissingFixtures();
 console.log('\n═══ Summary ═══');
 const failed = results.filter(r => !r.pass);
 console.log(`${results.length - failed.length}/${results.length} pass`);
 if (failed.length) for (const f of failed) console.log(`  FAIL: ${f.id} — ${f.evidence}`);
-process.exit(failed.length === 0 ? 0 : 2);
+process.exit(failed.length === 0 && fixturesOk ? 0 : 2);

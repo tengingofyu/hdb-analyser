@@ -12,6 +12,7 @@
 
 import puppeteer from 'puppeteer-core';
 import { usePagesOriginForLocal } from './local-origin.mjs';
+import { useFrozenDataGov, assertNoMissingFixtures } from './datagov-fixtures.mjs';
 
 const URL = process.env.URL || 'http://localhost:8765/index.html';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -27,6 +28,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-web-security', '--user-data-dir=/tmp/hdb-test/pupp-profile-prop'],
 });
 usePagesOriginForLocal(browser, URL);
+useFrozenDataGov(browser);  // frozen data.gov.sg rows + clock at the harness's as-of date
 
 async function driveQuick(page, { postal, flatType, floor = 10 }) {
   await page.goto(URL, { waitUntil: 'networkidle2', timeout: 30000 });
@@ -186,8 +188,9 @@ console.log('\n=== 7) 650118 EXECUTIVE — the field-report case ===');
 }
 
 await browser.close();
+const fixturesOk = assertNoMissingFixtures();
 console.log('\n═══ Summary ═══');
 const failed = results.filter(r => !r.pass);
 console.log(`${results.length - failed.length}/${results.length} pass`);
 if (failed.length) for (const f of failed) console.log(`  FAIL: ${f.id} — ${f.evidence}`);
-process.exit(failed.length === 0 ? 0 : 2);
+process.exit(failed.length === 0 && fixturesOk ? 0 : 2);
