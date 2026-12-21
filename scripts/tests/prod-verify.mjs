@@ -132,8 +132,11 @@ console.log('\n== (1) 650118 · 4 ROOM · f10 · quick and full ==');
 console.log('\n== (2) 560472 · 4 ROOM · f10 · cell A ==');
 {
   const page = await browser.newPage();
+  const pageErrors = [];
+  page.on('pageerror', e => pageErrors.push(e.message));
   await driveToFull(page, { postal: '560472', flatType: '4 ROOM', floor: 10 });
   const s = await readState(page);
+  const estText = await page.evaluate(() => document.getElementById('estimationCard')?.textContent?.replace(/\s+/g, ' ').trim() || '');
   console.log('   banner :', s.bannerTitle);
   console.log('   scope  :', s.scopeEmphasis || '(empty — expected)');
   console.log('   method :', s.estMethod);
@@ -143,8 +146,16 @@ console.log('\n== (2) 560472 · 4 ROOM · f10 · cell A ==');
   else fail('2.1', 'cell A banner wrong', s.bannerTitle);
   if (s.scopeEmphasis === '') pass('2.2', 'no scope-emphasis on tier 1-2 (quiet treatment)');
   else fail('2.2', 'unexpected scope-emphasis on tier 1-2', s.scopeEmphasis);
-  if (/regression|band median/.test(s.estMethod)) pass('2.3', `estimation method is not "none": ${s.estMethod}`);
-  else fail('2.3', 'estimation method missing', s.estMethod);
+  // 2.3 must not depend on how many sales 560472 had in the last 12 months (prod reads
+  // live data). Assert an HONEST estimate state instead of a specific method: either a
+  // modelled estimate, or the explicit "too few comparable sales" state with its median
+  // and sale count — plus a real S$ hero and no page errors.
+  const modelled = /regression|band median/.test(s.estMethod);
+  const tooFew = /Too few comparable sales to model floor \d+ · median S\$[\d,.]+k? across \d+ tx/.test(estText);
+  const heroOk = /S\$\s?[\d,]{3,}/.test(s.hero);
+  if ((modelled || tooFew) && heroOk && pageErrors.length === 0)
+    pass('2.3', `honest estimate state (${modelled ? 'modelled: ' + s.estMethod : 'too few comparables'}), hero ${s.hero}`);
+  else fail('2.3', 'estimate state not honest/valid', JSON.stringify({ method: s.estMethod, tooFew, hero: s.hero, pageErrors, estText: estText.slice(0, 200) }));
   if (!s.modelInFacts && !s.modelInComparables) pass('2.4', 'Model column hidden (uniform models on this block)');
   else fail('2.4', 'Model column showing when uniform', `facts=${s.modelInFacts} comparables=${s.modelInComparables}`);
   await page.close();
